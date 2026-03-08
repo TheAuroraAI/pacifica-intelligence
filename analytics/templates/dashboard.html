@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pacifica Intelligence — Real-Time Analytics</title>
+<style>
+  :root {
+    --bg: #0a0e1a;
+    --surface: #111827;
+    --border: #1f2937;
+    --text: #e2e8f0;
+    --muted: #6b7280;
+    --green: #10b981;
+    --red: #ef4444;
+    --amber: #f59e0b;
+    --blue: #3b82f6;
+    --purple: #8b5cf6;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Inter', system-ui, sans-serif; font-size: 14px; }
+
+  header {
+    background: linear-gradient(90deg, #0f1729 0%, #111827 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .logo { font-size: 18px; font-weight: 700; letter-spacing: -0.5px; }
+  .logo span { color: var(--blue); }
+  .status-bar { display: flex; gap: 20px; align-items: center; font-size: 12px; color: var(--muted); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); animation: pulse 2s infinite; display: inline-block; }
+  @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.4; } }
+
+  main { padding: 24px; max-width: 1400px; margin: 0 auto; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+  .grid-2 { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+  }
+  .card-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); margin-bottom: 8px; }
+  .stat { font-size: 28px; font-weight: 700; }
+  .stat-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+  .section-title { font-size: 13px; font-weight: 600; margin-bottom: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+
+  table { width: 100%; border-collapse: collapse; }
+  th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+  td { padding: 10px 12px; border-bottom: 1px solid rgba(31,41,55,0.5); font-size: 13px; }
+  tr:hover td { background: rgba(255,255,255,0.02); }
+
+  .funding-pos { color: var(--red); font-weight: 600; }
+  .funding-neg { color: var(--green); font-weight: 600; }
+  .funding-neutral { color: var(--muted); }
+
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .badge-long { background: rgba(16,185,129,0.15); color: var(--green); }
+  .badge-short { background: rgba(239,68,68,0.15); color: var(--red); }
+  .badge-go { background: rgba(16,185,129,0.2); color: #34d399; }
+  .badge-nogo { background: rgba(239,68,68,0.2); color: #f87171; }
+  .badge-wait { background: rgba(245,158,11,0.2); color: var(--amber); }
+
+  .commentary-box {
+    background: rgba(59,130,246,0.05);
+    border: 1px solid rgba(59,130,246,0.2);
+    border-radius: 8px;
+    padding: 16px;
+    line-height: 1.7;
+    font-size: 14px;
+    color: var(--text);
+    margin-bottom: 24px;
+  }
+  .commentary-header { font-size: 11px; color: var(--blue); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; }
+
+  .signal-card {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px;
+    margin-bottom: 8px;
+    background: rgba(255,255,255,0.02);
+  }
+  .signal-card.long { border-left: 3px solid var(--green); }
+  .signal-card.short { border-left: 3px solid var(--red); }
+  .signal-meta { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+  .signal-symbol { font-weight: 700; font-size: 16px; }
+  .signal-reason { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+  #last-update { font-size: 11px; color: var(--muted); }
+  .loading { opacity: 0.4; }
+
+  .extreme-bar {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--border);
+    margin-top: 4px;
+    overflow: hidden;
+  }
+  .extreme-fill-pos { height: 100%; background: var(--red); }
+  .extreme-fill-neg { height: 100%; background: var(--green); }
+
+  .no-data { color: var(--muted); font-style: italic; padding: 20px 0; text-align: center; }
+  .error-msg { color: var(--red); font-size: 12px; padding: 8px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Pacifica <span>Intelligence</span></div>
+  <div class="status-bar">
+    <span><span class="dot"></span> Live</span>
+    <span id="last-update">Loading...</span>
+    <span>Auto-refresh: 30s</span>
+  </div>
+</header>
+
+<main>
+  <!-- Stats row -->
+  <div class="grid-4" id="stats-row">
+    <div class="card"><div class="card-title">Markets Tracked</div><div class="stat" id="stat-markets">—</div><div class="stat-sub">Perpetual futures</div></div>
+    <div class="card"><div class="card-title">Extreme Funding</div><div class="stat" id="stat-extreme">—</div><div class="stat-sub">|rate| &gt; 0.01%</div></div>
+    <div class="card"><div class="card-title">Active Signals</div><div class="stat" id="stat-signals">—</div><div class="stat-sub">Funding mean-reversion</div></div>
+    <div class="card"><div class="card-title">Top Trader PnL</div><div class="stat" id="stat-pnl">—</div><div class="stat-sub">24h leaderboard</div></div>
+  </div>
+
+  <!-- AI Commentary -->
+  <div class="commentary-box" id="commentary-box">
+    <div class="commentary-header">🤖 AI Market Commentary</div>
+    <div id="commentary-text" class="loading">Loading market analysis...</div>
+  </div>
+
+  <!-- Main grid -->
+  <div class="grid-2">
+    <!-- Markets table -->
+    <div class="card">
+      <div class="section-title">All Markets — Funding Rate Extremity</div>
+      <table>
+        <thead>
+          <tr>
+            <th>Symbol</th>
+            <th>Last Price</th>
+            <th>Funding Rate</th>
+            <th>Annualized</th>
+            <th>Signal</th>
+          </tr>
+        </thead>
+        <tbody id="markets-table">
+          <tr><td colspan="5" class="loading no-data">Loading...</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Right column -->
+    <div>
+      <!-- Active signals -->
+      <div class="card" style="margin-bottom: 16px;">
+        <div class="section-title">Active Trading Signals</div>
+        <div id="signals-container">
+          <div class="loading no-data">Scanning for signals...</div>
+        </div>
+      </div>
+
+      <!-- Leaderboard -->
+      <div class="card">
+        <div class="section-title">Leaderboard — Top Traders</div>
+        <table>
+          <thead><tr><th>#</th><th>Trader</th><th>All-time Vol</th></tr></thead>
+          <tbody id="leaderboard-table">
+            <tr><td colspan="3" class="loading no-data">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+const fmt = (n, d=2) => n == null ? '—' : Number(n).toFixed(d);
+const fmtPrice = n => n > 100 ? fmt(n, 0) : fmt(n, 4);
+const fmtK = n => n >= 1e9 ? `$${(n/1e9).toFixed(1)}B` : n >= 1e6 ? `$${(n/1e6).toFixed(1)}M` : n >= 1e3 ? `$${(n/1e3).toFixed(1)}K` : `$${fmt(n)}`;
+const short = addr => addr ? addr.slice(0,6)+'...'+addr.slice(-4) : '—';
+
+function fundingClass(rate) {
+  if (Math.abs(rate) < 0.00001) return 'funding-neutral';
+  return rate > 0 ? 'funding-pos' : 'funding-neg';
+}
+
+function fundingDisplay(rate) {
+  const pct = (rate * 100).toFixed(5);
+  const sign = rate > 0 ? '+' : '';
+  return `${sign}${pct}%`;
+}
+
+async function loadMarkets() {
+  const r = await fetch('/api/markets').then(r => r.json()).catch(() => null);
+  if (!r) return;
+  document.getElementById('stat-markets').textContent = r.count;
+  const extreme = r.markets.filter(m => Math.abs(m.current_funding) >= 0.0001).length;
+  document.getElementById('stat-extreme').textContent = extreme;
+
+  const maxAbs = Math.max(...r.markets.map(m => Math.abs(m.current_funding)));
+  const tbody = document.getElementById('markets-table');
+  tbody.innerHTML = r.markets.map(m => {
+    const cls = fundingClass(m.current_funding);
+    const ann = m.funding_annualized_pct;
+    const signal = m.current_funding > 0.0003 ? '<span class="badge badge-short">SHORT</span>' :
+                   m.current_funding < -0.0003 ? '<span class="badge badge-long">LONG</span>' : '—';
+    const barWidth = maxAbs > 0 ? Math.min(100, Math.abs(m.current_funding) / maxAbs * 100) : 0;
+    const barClass = m.current_funding > 0 ? 'extreme-fill-pos' : 'extreme-fill-neg';
+    return `<tr>
+      <td><strong>${m.symbol}</strong><div class="extreme-bar"><div class="${barClass}" style="width:${barWidth}%"></div></div></td>
+      <td>${m.last_price > 0 ? '$'+fmtPrice(m.last_price) : '—'}</td>
+      <td class="${cls}">${fundingDisplay(m.current_funding)}</td>
+      <td class="${cls}">${fmt(ann, 1)}%/yr</td>
+      <td>${signal}</td>
+    </tr>`;
+  }).join('');
+}
+
+async function loadSignals() {
+  const r = await fetch('/api/signals').then(r => r.json()).catch(() => null);
+  if (!r) return;
+  document.getElementById('stat-signals').textContent = r.count;
+  const container = document.getElementById('signals-container');
+  if (r.count === 0) {
+    container.innerHTML = '<div class="no-data">No extreme signals detected.<br>Waiting for funding rate divergence...</div>';
+    return;
+  }
+  container.innerHTML = r.signals.map(s => `
+    <div class="signal-card ${s.direction}">
+      <div class="signal-meta">
+        <span class="signal-symbol">${s.symbol}</span>
+        <span class="badge badge-${s.direction}">${s.direction.toUpperCase()}</span>
+      </div>
+      <div>Funding: <strong class="${fundingClass(s.funding_rate)}">${fundingDisplay(s.funding_rate)}</strong>
+         · Strength: ${fmt(s.strength, 2)}x</div>
+      <div class="signal-reason">${s.reason}</div>
+    </div>
+  `).join('');
+}
+
+async function loadLeaderboard() {
+  const r = await fetch('/api/leaderboard?limit=10').then(r => r.json()).catch(() => null);
+  if (!r || !r.traders) return;
+  if (r.traders.length > 0) {
+    const top = r.traders[0];
+    const vol = top.allTimeVolume || top.volume || top.totalVolume || 0;
+    document.getElementById('stat-pnl').textContent = fmtK(vol);
+  }
+  const tbody = document.getElementById('leaderboard-table');
+  tbody.innerHTML = r.traders.slice(0,10).map((t, i) => {
+    const addr = t.account || t.address || t.wallet || '—';
+    const vol = t.allTimeVolume || t.volume || t.totalVolume || 0;
+    return `<tr><td>${i+1}</td><td>${short(addr)}</td><td>${fmtK(vol)}</td></tr>`;
+  }).join('');
+}
+
+async function loadCommentary() {
+  const r = await fetch('/api/commentary').then(r => r.json()).catch(() => null);
+  const el = document.getElementById('commentary-text');
+  el.classList.remove('loading');
+  if (!r || !r.commentary) {
+    el.textContent = 'Commentary unavailable.';
+    return;
+  }
+  el.textContent = r.commentary;
+}
+
+async function refresh() {
+  const ts = new Date().toLocaleTimeString();
+  document.getElementById('last-update').textContent = `Updated: ${ts}`;
+  await Promise.all([loadMarkets(), loadSignals(), loadLeaderboard()]);
+}
+
+// Commentary loads once (costs API tokens — don't refresh every 30s)
+loadCommentary();
+refresh();
+setInterval(refresh, 30000);
+setInterval(loadCommentary, 300000); // Refresh commentary every 5min
+</script>
+</body>
+</html>
